@@ -4,6 +4,14 @@
 
 Windows 和 macOS 用同一套代码。两边的差别只是 Python 路径，以及 MCP 配置文件放在哪里。
 
+## 和 Cisco VPN MCP 一起用
+
+连公司 VPN 时，把本服务和 [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) 装进同一个 Python，并写在同一份 MCP 配置里。思科的 `cisco_vpn_connect` 会自己调用这里的动态码算法完成二次验证。
+
+两个进程的环境变量不共享。`NINGTON_ACTIVATION_CODE` 在 `nington` 和 `cisco-vpn` 下面都要写同一份激活码。连 VPN 时直接调用 `cisco_vpn_connect`，不要先取一次动态码再拿去登录。单独查看当前动态码时才调用 `nington_generate_totp`。
+
+思科仓库里的合并配置模板：`examples/mcp.together.json`。
+
 ## 工具
 
 `nington_generate_totp`
