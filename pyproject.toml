@@ -1,0 +1,20 @@
+[project]
+name = "nington-mcp"
+version = "0.1.0"
+description = "标准 MCP 服务：用宁盾激活码生成当前 6 位动态码（crypto:2 / SM3）。"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+nington-mcp = "nington_mcp.server:main_sync"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["nington_mcp*"]

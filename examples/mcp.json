@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "nington": {
+      "command": "C:\\Users\\YOU\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "args": ["-m", "nington_mcp.server"],
+      "env": {
+        "NINGTON_ACTIVATION_CODE": "粘贴宁盾激活码"
+      }
+    }
+  }
+}
