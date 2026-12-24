@@ -23,13 +23,13 @@ Windows 和 macOS 用同一套代码。两边的差别只是 Python 路径，以
 需要 Python 3.11 或更高版本。私有仓库需要本机已经能访问 GitHub。
 
 ```bash
-pip install "nington-mcp @ git+https://github.com/Wandering/nington-mcp.git"
+pip install "nington-mcp @ git+https://github.com/iceycn/nington-mcp.git"
 ```
 
 或者克隆后安装：
 
 ```bash
-git clone https://github.com/Wandering/nington-mcp.git
+git clone https://github.com/iceycn/nington-mcp.git
 cd nington-mcp
 pip install .
 ```
