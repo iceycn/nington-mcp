@@ -8,7 +8,8 @@
 
 - 直接让 AI 取出当前宁盾动态码
 - 返回剩余有效秒数，以及前后两个时间窗口的码
-- 和 [Cisco VPN MCP](https://github.com/Wandering/login-cisco-vpn) 装在一起后，连接 VPN 时自动完成二次验证
+- 单独使用即可，任何需要宁盾二次验证的登录都能调用
+- 也可以和 [Cisco VPN MCP](https://github.com/Wandering/login-cisco-vpn) 联动，连接 VPN 时自动填码
 - 兼容 Cursor、Claude Desktop、Trae 等 stdio MCP 客户端
 - Windows 和 macOS 用同一套代码
 
@@ -22,7 +23,7 @@
 - [配置说明](#-配置说明)
 - [工具列表](#-工具列表)
 - [使用示例](#-使用示例)
-- [和 Cisco VPN 一起用](#-和-cisco-vpn-一起用)
+- [可选联动：Cisco VPN](#-可选联动cisco-vpn)
 - [开发](#-开发)
 - [常见问题](#-常见问题)
 - [注意事项](#-注意事项)
@@ -34,7 +35,8 @@
 - **🔢 生成动态码**：`nington_generate_totp` 返回当前 6 位宁盾口令
 - **⏱️ 时间窗口**：返回 `remaining`，以及 `prev_code`、`next_code`
 - **🔑 两种取码方式**：优先使用调用参数 `activation_code`，未传则读环境变量 `NINGTON_ACTIVATION_CODE`
-- **🔗 给 VPN 用**：Cisco VPN MCP 会调用同一套生成函数，连接时自动填码
+- **🔗 可单独使用**：本服务只负责生成动态码，不绑定某一种登录
+- **🔌 可选联动**：Cisco VPN MCP 可以调用同一套生成函数，连接时自动填码
 - **🔒 本地计算**：动态码在本机算出，不请求第三方服务
 - **⚡ 多客户端**：配置格式是标准 `mcpServers`
 
@@ -46,7 +48,7 @@
 
 1. 打开宁盾令牌，看当前 6 位数字
 2. 在验证码还没过期前填进登录框
-3. 连公司 VPN 时，这一步还要再做一遍
+3. 网页、VPN、其他系统只要要求宁盾验证，都要再做一遍
 
 接入本服务后：
 
@@ -56,7 +58,7 @@
 AI：已生成。当前码 6 位，剩余 42 秒。
 ```
 
-连 VPN 时不用单独取码。在 Cisco VPN MCP 里配置同一份激活码，调用 `cisco_vpn_connect` 即可，连接过程会自己填二次验证。
+宁盾 MCP 本身是独立服务，装上就能取码。如果同时还用 Cisco VPN MCP，连接过程可以自动填入同一套动态码，这只是可选联动。
 
 ---
 
@@ -256,18 +258,25 @@ nington-mcp
 
 ---
 
-## 🔗 和 Cisco VPN 一起用
+## 🔗 可选联动：Cisco VPN
 
-连公司 VPN 时，把本服务和 [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) 装进同一个 Python，并写在同一份 MCP 配置里。思科的 `cisco_vpn_connect` 会自己调用这里的动态码算法完成二次验证。
+宁盾 MCP 可以单独安装、单独调用。Cisco VPN 只是其中一个会用到宁盾动态码的场景。
 
-两个进程的环境变量不共享。`NINGTON_ACTIVATION_CODE` 在 `nington` 和 `cisco-vpn` 下面都要写同一份激活码。
+如果也要连公司 VPN，可以把 [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) 装进同一个 Python，并写在同一份 MCP 配置里。思科的 `cisco_vpn_connect` 会调用这里的动态码算法完成二次验证。
+
+两个进程的环境变量不共享。联动时，`NINGTON_ACTIVATION_CODE` 在 `nington` 和 `cisco-vpn` 下面都要写同一份激活码。只使用宁盾 MCP 时，只配置 `nington` 即可。
 
 ```bash
 pip install nington-mcp
+```
+
+联动时再安装思科服务：
+
+```bash
 pip install "cisco-vpn-mcp @ git+https://github.com/Wandering/login-cisco-vpn.git"
 ```
 
-连 VPN 时直接调用 `cisco_vpn_connect`。不要先调用 `nington_generate_totp` 再把码交给思科，同一个 60 秒码用两次会被拒绝。`nington_generate_totp` 用来单独查看当前动态码，例如别的系统也要宁盾验证。
+单独取码时调用 `nington_generate_totp`。已经启用 Cisco 联动、并且正在连 VPN 时，直接调用 `cisco_vpn_connect`。同一个 60 秒码成功使用一次后，再拿去填同一处登录通常会被拒绝。
 
 思科仓库里的合并配置模板：`examples/mcp.together.json`。
 
@@ -314,9 +323,13 @@ A: 先执行 `pip install nington-mcp`。如果图形界面仍找不到 `nington
 
 A: 同一个 60 秒窗口里的码通常只能成功使用一次。等 `remaining` 归零、进入下一个窗口后再生成。本机时间需要和标准时间接近。
 
+### Q: 不用 Cisco VPN，能不能只用宁盾 MCP？
+
+A: 可以。宁盾 MCP 是独立服务，配置激活码后调用 `nington_generate_totp` 即可。Cisco VPN 只是可选联动。
+
 ### Q: 已经接了 Cisco VPN MCP，还要不要再配宁盾 MCP？
 
-A: 连 VPN 只需要 Cisco 那个服务，并且在它的 `env` 里写上同一份激活码。如果还要单独查看动态码，再把宁盾 MCP 也配上。
+A: 只连 VPN 时，Cisco 服务在自己的 `env` 里写上激活码就能自动填码。如果还要在别的登录里单独取宁盾动态码，再把宁盾 MCP 也配上。
 
 ---
 
@@ -332,4 +345,4 @@ A: 连 VPN 只需要 Cisco 那个服务，并且在它的 `env` 里写上同一�
 ## 🔗 相关项目
 
 - [juejin-release-mcp](https://github.com/iceycn/juejin-release-mcp) - 掘金 MCP 服务器
-- [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) - Cisco VPN MCP，连接时自动填写宁盾二次验证
+- [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) - Cisco VPN MCP，可选用宁盾动态码完成二次验证
