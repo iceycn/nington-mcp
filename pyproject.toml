@@ -1,6 +1,6 @@
 [project]
 name = "nington-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "标准 MCP 服务：用宁盾激活码生成当前 6 位动态码（crypto:2 / SM3）。"
 readme = "README.md"
 requires-python = ">=3.11"
