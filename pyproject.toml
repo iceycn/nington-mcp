@@ -5,6 +5,12 @@ description = "标准 MCP 服务：用宁盾激活码生成当前 6 位动态码
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["mcp>=1.0"]
+keywords = ["mcp", "nington", "totp", "宁盾"]
+
+[project.urls]
+Homepage = "https://github.com/iceycn/nington-mcp"
+Repository = "https://github.com/iceycn/nington-mcp"
+Documentation = "https://github.com/iceycn/nington-mcp#readme"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

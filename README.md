@@ -1,45 +1,108 @@
-# 宁盾 MCP
+# 宁盾 MCP 服务器
 
-用标准 [MCP](https://modelcontextprotocol.io)（stdio）生成宁盾当前 6 位动态码。算法是 crypto:2 / SM3，和「宁盾令牌」一致。激活码只放在本机 MCP 配置里，不要提交到仓库。
+**宁盾 MCP 服务器** 是一个基于 [MCP 协议](https://modelcontextprotocol.io) 的宁盾动态口令服务。AI 助手（如 Cursor、Claude Desktop、Trae）可以直接生成当前 6 位动态码，用于需要宁盾二次验证的登录。
 
-Windows 和 macOS 用同一套代码。两边的差别只是 Python 路径，以及 MCP 配置文件放在哪里。
+**核心价值**：把「打开令牌、抄 6 位数字、填进登录框」收成一次工具调用。算法是 crypto:2 / SM3，和「宁盾令牌」一致。激活码只留在本机 MCP 配置里。
 
-## 和 Cisco VPN MCP 一起用
+**使用它能带来什么**：
 
-连公司 VPN 时，把本服务和 [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) 装进同一个 Python，并写在同一份 MCP 配置里。思科的 `cisco_vpn_connect` 会自己调用这里的动态码算法完成二次验证。
+- 直接让 AI 取出当前宁盾动态码
+- 返回剩余有效秒数，以及前后两个时间窗口的码
+- 和 [Cisco VPN MCP](https://github.com/Wandering/login-cisco-vpn) 装在一起后，连接 VPN 时自动完成二次验证
+- 兼容 Cursor、Claude Desktop、Trae 等 stdio MCP 客户端
+- Windows 和 macOS 用同一套代码
 
-两个进程的环境变量不共享。`NINGTON_ACTIVATION_CODE` 在 `nington` 和 `cisco-vpn` 下面都要写同一份激活码。连 VPN 时直接调用 `cisco_vpn_connect`，不要先取一次动态码再拿去登录。单独查看当前动态码时才调用 `nington_generate_totp`。
+---
 
-思科仓库里的合并配置模板：`examples/mcp.together.json`。
+## 📚 目录
 
-## 工具
+- [功能特性](#-功能特性)
+- [为什么选择它](#-为什么选择它)
+- [快速开始](#-快速开始)
+- [配置说明](#-配置说明)
+- [工具列表](#-工具列表)
+- [使用示例](#-使用示例)
+- [和 Cisco VPN 一起用](#-和-cisco-vpn-一起用)
+- [开发](#-开发)
+- [常见问题](#-常见问题)
+- [注意事项](#-注意事项)
 
-`nington_generate_totp`
+---
 
-不传参数时，读取环境变量 `NINGTON_ACTIVATION_CODE`。也可以在调用时传入 `activation_code`。返回 JSON 里包含当前动态码 `code`、剩余秒数 `remaining`，以及相邻窗口的 `prev_code` 和 `next_code`。
+## ✨ 功能特性
 
-## 安装
+- **🔢 生成动态码**：`nington_generate_totp` 返回当前 6 位宁盾口令
+- **⏱️ 时间窗口**：返回 `remaining`，以及 `prev_code`、`next_code`
+- **🔑 两种取码方式**：优先使用调用参数 `activation_code`，未传则读环境变量 `NINGTON_ACTIVATION_CODE`
+- **🔗 给 VPN 用**：Cisco VPN MCP 会调用同一套生成函数，连接时自动填码
+- **🔒 本地计算**：动态码在本机算出，不请求第三方服务
+- **⚡ 多客户端**：配置格式是标准 `mcpServers`
 
-需要 Python 3.11 或更高版本。私有仓库需要本机已经能访问 GitHub。
+---
 
-```bash
-pip install "nington-mcp @ git+https://github.com/iceycn/nington-mcp.git"
+## 🚀 为什么选择它
+
+没有 MCP 时，登录往往是：
+
+1. 打开宁盾令牌，看当前 6 位数字
+2. 在验证码还没过期前填进登录框
+3. 连公司 VPN 时，这一步还要再做一遍
+
+接入本服务后：
+
+```
+你：生成当前宁盾动态码
+
+AI：已生成。当前码 6 位，剩余 42 秒。
 ```
 
-或者克隆后安装：
+连 VPN 时不用单独取码。在 Cisco VPN MCP 里配置同一份激活码，调用 `cisco_vpn_connect` 即可，连接过程会自己填二次验证。
+
+---
+
+## 🏁 快速开始
+
+### 环境要求
+
+| 组件 | 版本要求 | 说明 |
+|------|----------|------|
+| **Python** | ≥ 3.11 | 核心运行环境 |
+| **宁盾激活码** | - | 公司发放的激活码原文 |
+
+### 1. 准备激活码
+
+把宁盾激活码原文准备好。它是一段 Base64 文本，后面写进 MCP 配置的 `NINGTON_ACTIVATION_CODE`。不要把激活码提交到 git。
+
+### 2. 安装
+
+#### 方式一：uvx 运行（推荐，无需安装）
+
+```bash
+uvx nington-mcp
+```
+
+#### 方式二：pip 安装
+
+```bash
+pip install nington-mcp
+```
+
+#### 方式三：源码安装
 
 ```bash
 git clone https://github.com/iceycn/nington-mcp.git
 cd nington-mcp
-pip install .
+pip install -e .
 ```
 
-启动命令：
+安装后这两条启动命令等价：
 
 ```bash
 nington-mcp
 python -m nington_mcp.server
 ```
+
+### 3. 配置 MCP 客户端
 
 图形界面里的 MCP 客户端经常继承不到终端的 `PATH`。`command` 请写成 Python 的绝对路径：
 
@@ -47,47 +110,33 @@ python -m nington_mcp.server
 python -c "import sys; print(sys.executable)"
 ```
 
-## 环境变量
+#### Cursor / Trae
 
-| 变量 | 必填 | 说明 |
-|---|---|---|
-| `NINGTON_ACTIVATION_CODE` | 是 | 宁盾激活码原文。调用工具时如果另外传入 `activation_code`，以参数为准 |
+配置文件位置：
 
-## 接到标准 MCP 客户端
+| 客户端 | Windows | macOS |
+|--------|---------|-------|
+| Cursor（当前项目） | 项目下的 `.cursor\mcp.json` | 项目下的 `.cursor/mcp.json` |
+| Cursor（所有项目） | `%USERPROFILE%\.cursor\mcp.json` | `~/.cursor/mcp.json` |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 
-配置格式在 Cursor、Claude Desktop 和其他 stdio MCP 客户端里相同。模板见 [examples/mcp.json](examples/mcp.json)。把 `command` 换成上一节打印出的 Python 绝对路径，把激活码换成你自己的。
+Windows 示例：
 
-改完后重新加载 MCP。
-
-### Windows
-
-配置文件放在下面任一位置：
-
-| 客户端 | 路径 |
-|---|---|
-| Cursor（当前项目） | 项目下的 `.cursor\mcp.json` |
-| Cursor（所有项目） | `%USERPROFILE%\.cursor\mcp.json` |
-| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` |
-
-`command` 示例：
-
-```text
-C:\Users\YOU\AppData\Local\Programs\Python\Python314\python.exe
+```json
+{
+  "mcpServers": {
+    "nington": {
+      "command": "C:\\Users\\YOU\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "args": ["-m", "nington_mcp.server"],
+      "env": {
+        "NINGTON_ACTIVATION_CODE": "粘贴宁盾激活码"
+      }
+    }
+  }
+}
 ```
 
-### macOS
-
-配置文件放在下面任一位置：
-
-| 客户端 | 路径 |
-|---|---|
-| Cursor（当前项目） | 项目下的 `.cursor/mcp.json` |
-| Cursor（所有项目） | `~/.cursor/mcp.json` |
-| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-
-`examples/mcp.json` 里的 `command` 是 Windows 路径。macOS 上改成你的 Python 绝对路径，例如 Homebrew 的 `/opt/homebrew/bin/python3`。不要用系统自带的 `/usr/bin/python3` 装第三方包，它经常没有权限。
-
-`args` 和 `env` 与 Windows 相同：
+macOS 示例。请用自己安装的 Python，例如 Homebrew 的 `/opt/homebrew/bin/python3`：
 
 ```json
 {
@@ -103,15 +152,184 @@ C:\Users\YOU\AppData\Local\Programs\Python\Python314\python.exe
 }
 ```
 
-## 开发
+pip 安装后，如果 `nington-mcp` 已在 PATH 里，也可以写成：
+
+```json
+{
+  "mcpServers": {
+    "nington": {
+      "command": "nington-mcp",
+      "env": {
+        "NINGTON_ACTIVATION_CODE": "粘贴宁盾激活码"
+      }
+    }
+  }
+}
+```
+
+或使用 uvx：
+
+```json
+{
+  "mcpServers": {
+    "nington": {
+      "command": "uvx",
+      "args": ["nington-mcp"],
+      "env": {
+        "NINGTON_ACTIVATION_CODE": "粘贴宁盾激活码"
+      }
+    }
+  }
+}
+```
+
+可复制的模板见 [examples/mcp.json](examples/mcp.json)。图形界面找不到命令时，把 `command` 换成上面打印出的 Python 路径，并保留 `args: ["-m", "nington_mcp.server"]`。改完后重新加载 MCP。
+
+#### 命令行运行
 
 ```bash
+# Windows PowerShell
+$env:NINGTON_ACTIVATION_CODE = "粘贴宁盾激活码"
+nington-mcp
+
+# macOS
+export NINGTON_ACTIVATION_CODE="粘贴宁盾激活码"
+nington-mcp
+```
+
+---
+
+## ⚙️ 配置说明
+
+### 环境变量
+
+| 变量名 | 必填 | 说明 | 默认值 |
+|--------|------|------|--------|
+| `NINGTON_ACTIVATION_CODE` | ✅ | 宁盾激活码原文。调用时如果另外传入 `activation_code`，以参数为准 | - |
+
+---
+
+## 🔧 工具列表
+
+| 工具名 | 描述 | 必填参数 |
+|--------|------|----------|
+| `nington_generate_totp` | 生成宁盾当前 6 位动态码（crypto:2 / SM3） | 无。未配置环境变量时需要传 `activation_code` |
+
+成功时返回 JSON，主要字段：
+
+| 字段 | 说明 |
+|------|------|
+| `ok` | 是否成功 |
+| `code` | 当前 6 位动态码 |
+| `remaining` | 当前码还剩多少秒 |
+| `prev_code` | 上一个时间窗口的码 |
+| `next_code` | 下一个时间窗口的码 |
+| `company_name` | 激活码里的公司名 |
+| `serial` | 令牌序列号 |
+| `time_step` | 时间窗口秒数，通常为 60 |
+
+失败时 `ok` 为 `false`，`error` 说明原因，例如缺少激活码或激活码无法解析。
+
+---
+
+## 💡 使用示例
+
+### 生成当前动态码
+
+```
+请生成当前宁盾动态码
+```
+
+### 查看还剩几秒
+
+```
+宁盾这个码还剩多少秒？
+```
+
+### 临时使用另一枚令牌
+
+```
+用这段激活码生成宁盾动态码：……
+```
+
+日常使用把激活码放在 MCP 配置里即可，不必每次把激活码写进对话。
+
+---
+
+## 🔗 和 Cisco VPN 一起用
+
+连公司 VPN 时，把本服务和 [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) 装进同一个 Python，并写在同一份 MCP 配置里。思科的 `cisco_vpn_connect` 会自己调用这里的动态码算法完成二次验证。
+
+两个进程的环境变量不共享。`NINGTON_ACTIVATION_CODE` 在 `nington` 和 `cisco-vpn` 下面都要写同一份激活码。
+
+```bash
+pip install nington-mcp
+pip install "cisco-vpn-mcp @ git+https://github.com/Wandering/login-cisco-vpn.git"
+```
+
+连 VPN 时直接调用 `cisco_vpn_connect`。不要先调用 `nington_generate_totp` 再把码交给思科，同一个 60 秒码用两次会被拒绝。`nington_generate_totp` 用来单独查看当前动态码，例如别的系统也要宁盾验证。
+
+思科仓库里的合并配置模板：`examples/mcp.together.json`。
+
+---
+
+## 🛠️ 开发
+
+```bash
+# 安装开发依赖
 pip install -e ".[dev]"
-python -m pytest
+
+# 运行测试
+pytest
+
+# 本地运行
+# Windows PowerShell
+$env:NINGTON_ACTIVATION_CODE = "粘贴宁盾激活码"
+python -m nington_mcp.server
 ```
 
 测试不使用真实激活码。
 
-## 安全
+---
 
-不要把激活码写进代码、示例或 git。这个服务会根据激活码算出当前动态码，只在你自己的机器上配置你自己的宁盾令牌。
+## ❓ 常见问题
+
+### Q: 提示缺少激活码
+
+A: 在 MCP 配置的 `env` 里加上 `NINGTON_ACTIVATION_CODE`，或在调用工具时传入 `activation_code`。改完配置后重新加载 MCP。
+
+### Q: 提示激活码解析失败
+
+A: 确认填的是激活码原文，没有多余空格或换行，也没有只复制了其中一段。
+
+### Q: `pip install nington-mcp` 失败
+
+A: 确认 Python 版本不低于 3.11，并且能访问 PyPI。源码安装才需要 GitHub 权限。
+
+### Q: MCP 客户端提示找不到命令
+
+A: 先执行 `pip install nington-mcp`。如果图形界面仍找不到 `nington-mcp`，把 `command` 改成 `python -c "import sys; print(sys.executable)"` 打印出的绝对路径，并保留 `args: ["-m", "nington_mcp.server"]`。也可以改用 `uvx`。
+
+### Q: 登录提示动态码错误
+
+A: 同一个 60 秒窗口里的码通常只能成功使用一次。等 `remaining` 归零、进入下一个窗口后再生成。本机时间需要和标准时间接近。
+
+### Q: 已经接了 Cisco VPN MCP，还要不要再配宁盾 MCP？
+
+A: 连 VPN 只需要 Cisco 那个服务，并且在它的 `env` 里写上同一份激活码。如果还要单独查看动态码，再把宁盾 MCP 也配上。
+
+---
+
+## ⚠️ 注意事项
+
+1. **激活码安全**：激活码可以算出当前动态码，不要发到对话里，也不要提交到代码仓库
+2. **只用于本人令牌**：这个服务会根据激活码生成动态码，只在你自己的机器上配置你自己的宁盾令牌
+3. **时间窗口**：动态码按约 60 秒更换。剩余不足时先等下一个窗口，避免刚填入就过期
+4. **版本更新**：执行 `pip install -U nington-mcp` 升级到最新发布
+
+---
+
+## 🔗 相关项目
+
+- [juejin-release-mcp](https://github.com/iceycn/juejin-release-mcp) - 掘金 MCP 服务器
+- [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) - Cisco VPN MCP，连接时自动填写宁盾二次验证
