@@ -8,8 +8,8 @@
 
 - 直接让 AI 取出当前宁盾动态码
 - 返回剩余有效秒数，以及前后两个时间窗口的码
-- 单独使用即可，任何需要宁盾二次验证的登录都能调用
-- 也可以和 [Cisco VPN MCP](https://github.com/Wandering/login-cisco-vpn) 联动，连接 VPN 时自动填码
+- 单独安装、单独配置、单独取码，任何需要宁盾二次验证的登录都能调用
+- 可以和 [Cisco VPN MCP](https://github.com/Wandering/login-cisco-vpn) 联动：思科连 VPN 时自动填同一套动态码
 - 兼容 Cursor、Claude Desktop、Trae 等 stdio MCP 客户端
 - Windows 和 macOS 用同一套代码
 
@@ -35,7 +35,7 @@
 - **🔢 生成动态码**：`nington_generate_totp` 返回当前 6 位宁盾口令
 - **⏱️ 时间窗口**：返回 `remaining`，以及 `prev_code`、`next_code`
 - **🔑 两种取码方式**：优先使用调用参数 `activation_code`，未传则读环境变量 `NINGTON_ACTIVATION_CODE`
-- **🔗 可单独使用**：本服务只负责生成动态码，不绑定某一种登录
+- **🔗 独立服务**：本服务只负责生成动态码，任何需要宁盾验证的登录都可以调用
 - **🔌 可选联动**：Cisco VPN MCP 可以调用同一套生成函数，连接时自动填码
 - **🔒 本地计算**：动态码在本机算出，不请求第三方服务
 - **⚡ 多客户端**：配置格式是标准 `mcpServers`
@@ -58,7 +58,7 @@
 AI：已生成。当前码 6 位，剩余 42 秒。
 ```
 
-宁盾 MCP 本身是独立服务，装上就能取码。如果同时还用 Cisco VPN MCP，连接过程可以自动填入同一套动态码，这只是可选联动。
+宁盾 MCP 本身是独立服务：单独配置激活码后即可取码。Cisco VPN MCP 可以调用同一套动态码算法完成二次验证，这只是联动能力。
 
 ---
 
@@ -260,11 +260,11 @@ nington-mcp
 
 ## 🔗 可选联动：Cisco VPN
 
-宁盾 MCP 可以单独安装、单独调用。Cisco VPN 只是其中一个会用到宁盾动态码的场景。
+宁盾 MCP 单独安装、单独配置即可使用。Cisco VPN 是其中一个会用到宁盾动态码的场景。
 
-如果也要连公司 VPN，可以把 [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) 装进同一个 Python，并写在同一份 MCP 配置里。思科的 `cisco_vpn_connect` 会调用这里的动态码算法完成二次验证。
+连公司 VPN 时，可以把 [login-cisco-vpn](https://github.com/Wandering/login-cisco-vpn) 装进同一个 Python，并写在同一份 MCP 配置里。思科的 `cisco_vpn_connect` 会调用这里的动态码算法完成二次验证，由思科服务自己填码。
 
-两个进程的环境变量不共享。联动时，`NINGTON_ACTIVATION_CODE` 在 `nington` 和 `cisco-vpn` 下面都要写同一份激活码。只使用宁盾 MCP 时，只配置 `nington` 即可。
+两个进程的环境变量不共享。联动取码时，`NINGTON_ACTIVATION_CODE` 在 `nington` 和 `cisco-vpn` 下面都要写同一份激活码。只使用宁盾 MCP 时，只配置 `nington` 即可。
 
 ```bash
 pip install nington-mcp
@@ -323,9 +323,9 @@ A: 先执行 `pip install nington-mcp`。如果图形界面仍找不到 `nington
 
 A: 同一个 60 秒窗口里的码通常只能成功使用一次。等 `remaining` 归零、进入下一个窗口后再生成。本机时间需要和标准时间接近。
 
-### Q: 不用 Cisco VPN，能不能只用宁盾 MCP？
+### Q: 宁盾 MCP 要和 Cisco VPN 一起装吗？
 
-A: 可以。宁盾 MCP 是独立服务，配置激活码后调用 `nington_generate_totp` 即可。Cisco VPN 只是可选联动。
+A: 宁盾 MCP 是独立服务，配置激活码后调用 `nington_generate_totp` 即可。Cisco VPN 可以选用同一套动态码完成二次验证。
 
 ### Q: 已经接了 Cisco VPN MCP，还要不要再配宁盾 MCP？
 
